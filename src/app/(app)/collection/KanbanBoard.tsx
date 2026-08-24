@@ -7,7 +7,7 @@ import { KanbanCardOverlay } from './KanbanCard'
 import { EditBookModal } from './EditBookModal'
 import { DeleteBookModal } from './DeleteBookModal'
 import { RoomModal } from '@/app/_components/room/RoomModal'
-import { patchJson, getJson, deleteJson } from '@/lib/api'
+import { patchJson, getJson, deleteJson, getApiErrorMessage } from '@/lib/api'
 import type { UserBookItem } from '@/types/book'
 import { STATUS_ORDER } from '@/types/book'
 import type { ReadingStatus } from '@/generated/prisma/enums'
@@ -22,10 +22,11 @@ export type filterSelection = {
 
 export const KanbanBoard = () => {
   const [books, setBooks] = useState<UserBookItem[]>([])
-  const { data: bookmarksData } = useGet<{ data: TBookMark[] }, TBookMark[]>(
+  const { data: bookmarksData, error: bookmarksError } = useGet<{ data: TBookMark[] }, TBookMark[]>(
     '/api/room/bookmarks?labeled=true',
     (res) => res.data,
     ['bookmarks-updated', 'books-updated'],
+    'Could not load your bookmarks.',
   )
   const bookmarks = bookmarksData ?? []
   const [editTarget, setEditTarget] = useState<UserBookItem | 'new' | null>(null)
@@ -42,6 +43,7 @@ export const KanbanBoard = () => {
   const [search, setSearch] = useState('')
   const [activeBook, setActiveBook] = useState<UserBookItem | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const [errorToast, setErrorToast] = useState('')
   const boardRef = useRef<HTMLDivElement>(null)
@@ -70,8 +72,14 @@ export const KanbanBoard = () => {
 
   const fetchBooks = useCallback(() => {
     getJson<{ books: UserBookItem[] }>('/api/room/books')
-      .then((res) => setBooks(res.books))
-      .catch(console.error)
+      .then((res) => {
+        setBooks(res.books)
+        setLoadError('')
+      })
+      .catch((err) => {
+        console.error('Failed to load collection:', err)
+        setLoadError(getApiErrorMessage(err, 'Could not load your collection.'))
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -109,7 +117,10 @@ export const KanbanBoard = () => {
           window.dispatchEvent(new CustomEvent('books-updated'))
           setAnnouncement(`Status changed to ${newStatus.replace(/_/g, ' ')}`)
         })
-        .catch(() => setErrorToast('Failed to update status'))
+        .catch((err) => {
+          console.error(`Failed to update status of ${bookId}:`, err)
+          setErrorToast(getApiErrorMessage(err, 'Failed to update status'))
+        })
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -148,13 +159,14 @@ export const KanbanBoard = () => {
       try {
         await patchJson(`/api/books/${bookId}`, { status: newStatus })
         setAnnouncement(`${book.title} moved to ${newStatus.replaceAll('_', ' ').toLowerCase()}`)
-      } catch {
+      } catch (err) {
+        console.error(`Failed to move ${book.title}:`, err)
         // Revert on failure
         setBooks((prev) =>
           prev.map((b) => (b.id === bookId ? { ...b, status: book.status } : b)),
         )
         setAnnouncement(`Failed to move ${book.title}`)
-        setErrorToast(`Couldn't move '${book.title}'. Please try again.`)
+        setErrorToast(getApiErrorMessage(err, `Couldn't move '${book.title}'. Please try again.`))
       }
     },
     [books],
@@ -188,16 +200,30 @@ export const KanbanBoard = () => {
 
   const handleBulkDelete = useCallback(async () => {
     setBulkDeleting(true)
-    try {
-      await Promise.all([...selectedIds].map((id) => deleteJson(`/api/books/${id}`)))
-      setBooks((prev) => prev.filter((b) => !selectedIds.has(b.id)))
+    const ids = [...selectedIds]
+    const results = await Promise.allSettled(ids.map((id) => deleteJson(`/api/books/${id}`)))
+    setBulkDeleting(false)
+
+    const deleted = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'))
+    if (deleted.size) setBooks((prev) => prev.filter((b) => !deleted.has(b.id)))
+
+    const failures = results.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    )
+    if (failures.length === 0) {
       clearSelection()
       setBulkConfirmOpen(false)
-    } catch (e) {
-      console.error(e)
-    } finally {
-      setBulkDeleting(false)
+      return
     }
+
+    failures.forEach((f) => console.error('Failed to delete book:', f.reason))
+    setSelectedIds(new Set(ids.filter((id) => !deleted.has(id))))
+    setBulkConfirmOpen(false)
+    setErrorToast(
+      failures.length === ids.length
+        ? getApiErrorMessage(failures[0].reason, 'Could not remove those books. Please try again.')
+        : `Removed ${deleted.size} of ${ids.length} books — ${failures.length} failed.`,
+    )
   }, [selectedIds, clearSelection])
 
   const handleFilterStatus = useCallback((slot: number) => {
@@ -339,7 +365,9 @@ export const KanbanBoard = () => {
       </div>
 
       <div className={`filter-panel ${showFilter ? 'filter-panel-show' : ''}`}>
-        {bookmarks.length ? (
+        {bookmarksError ? (
+          <p className='form-error' role='alert'>{bookmarksError}</p>
+        ) : bookmarks.length ? (
           <>
             <span className='filter-label'>Filter by bookmark</span>
             <div className='filter-list'>
@@ -388,6 +416,16 @@ export const KanbanBoard = () => {
               Tidying your shelves…
             </div>
           )}
+          {!loading && loadError && (
+            <div
+              role='alert'
+              className='flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-sm'
+              style={{ color: 'var(--kanban-text)' }}
+            >
+              <span>{loadError}</span>
+              <Button variant='outline' size='s' onClick={fetchBooks}>Try again</Button>
+            </div>
+          )}
           {noMatches && (
             <div
               className='flex h-full items-center justify-center p-4 text-center text-sm'
@@ -401,7 +439,7 @@ export const KanbanBoard = () => {
           <div
             ref={boardRef}
             onScroll={updateScrollEdges}
-            className={`flex h-full gap-4 overflow-x-auto p-4 pt-0 kanban-scroll ${loading || noMatches ? 'hidden' : ''}`}
+            className={`flex h-full gap-4 overflow-x-auto p-4 pt-0 kanban-scroll ${loading || loadError || noMatches ? 'hidden' : ''}`}
           >
             {STATUS_ORDER.map((status) => (
               <KanbanColumn
@@ -416,14 +454,14 @@ export const KanbanBoard = () => {
               />
             ))}
           </div>
-          {!loading && !noMatches && scrollEdges.left && (
+          {!loading && !loadError && !noMatches && scrollEdges.left && (
             <div
               aria-hidden='true'
               className='pointer-events-none absolute inset-y-0 left-0 w-8'
               style={{ background: 'linear-gradient(to right, var(--kanban-scroll-fade), transparent)' }}
             />
           )}
-          {!loading && !noMatches && scrollEdges.right && (
+          {!loading && !loadError && !noMatches && scrollEdges.right && (
             <div
               aria-hidden='true'
               className='pointer-events-none absolute inset-y-0 right-0 w-8'

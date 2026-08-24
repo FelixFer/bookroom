@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { requireAuth, ok, err } from '@/lib/server-utils'
+import { requireAuth, ok, err, withErrors } from '@/lib/server-utils'
 
 function computeStreaks(doneBooks: { updatedAt: Date }[]) {
   const days = [...new Set(doneBooks.map((b) => b.updatedAt.toISOString().slice(0, 10)))].sort()
@@ -25,7 +25,7 @@ function computeStreaks(doneBooks: { updatedAt: Date }[]) {
   return { currentStreak, longestStreak, recentDates: days.slice(-7).reverse() }
 }
 
-export const GET = async () => {
+export const GET = withErrors(async () => {
   const userId = await requireAuth()
   if (!userId) return err('Unauthorized', 401)
 
@@ -49,4 +49,4 @@ export const GET = async () => {
     currentlyReading, favoriteCount, dnfCount: droppedCount,
     currentStreak, longestStreak, totalDone: completedCount, recentDates,
   })
-}
+})

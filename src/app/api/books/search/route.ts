@@ -12,12 +12,14 @@ export const GET = async (request: Request) => {
     const response = await fetch(url)
     
     if (!response.ok) {
+      console.error('Open Library search responded with', response.status, response.statusText)
       return err('Failed to fetch from Open Library', 502)
     }
 
-    const data = await response.json()
+    const data = (await response.json()) as { docs?: unknown[] }
     return ok({ docs: data.docs ?? [] })
-  } catch {
+  } catch (error) {
+    console.error('Open Library search failed:', error)
     return err('Could not reach Open Library. Check your connection.', 502)
   }
 }

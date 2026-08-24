@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import axios from 'axios'
-import { postJson, getJson } from '@/lib/api'
+import { getApiErrorMessage, postJson, getJson } from '@/lib/api'
 import { DEFAULT_STATUS } from '@/types/book'
 import { Button } from '@/app/_components/Button'
 import { LoaderOverlay } from '@/app/_components/Loader'
@@ -27,6 +27,7 @@ export const DiscoverPanel = () => {
   const [results, setResults] = useState<OpenLibBook[]>([])
   // Track per-book state: "idle" | "adding" | "added" | "owned"
   const [bookState, setBookState] = useState<Record<string, 'adding' | 'added' | 'owned'>>({})
+  const [addError, setAddError] = useState<string | null>(null)
 
   const { handleSubmit: search, loading, error } = useSubmit(async () => {
     if (!query.trim()) return
@@ -40,6 +41,7 @@ export const DiscoverPanel = () => {
 
   const addBook = async (book: OpenLibBook) => {
     setBookState((prev) => ({ ...prev, [book.key]: 'adding' }))
+    setAddError(null)
     try {
       await postJson('/api/books', {
         title: book.title,
@@ -54,6 +56,8 @@ export const DiscoverPanel = () => {
       if (axios.isAxiosError(err) && err.response?.status === 409) {
         setBookState((prev) => ({ ...prev, [book.key]: 'owned' }))
       } else {
+        console.error(`Failed to add "${book.title}":`, err)
+        setAddError(getApiErrorMessage(err, `Could not add "${book.title}". Please try again.`))
         setBookState((prev) => {
           const next = { ...prev }
           delete next[book.key]
@@ -80,6 +84,7 @@ export const DiscoverPanel = () => {
       {loading && <LoaderOverlay />}
 
       <FormError error={error} />
+      <FormError error={addError} />
 
       {/* Empty state */}
       {!loading && results.length === 0 && !error && (

@@ -3,6 +3,7 @@
 import { getBookmarkColor } from '@/lib/bookmarks'
 import { useGet } from '@/hooks/useGet'
 import { EmptyState } from '@/app/_components/EmptyState'
+import { ErrorState } from '@/app/_components/ErrorState'
 import { BookCover } from '@/app/_components/BookCover'
 import type { UserBookItem } from '@/types/book'
 import { LoaderOverlay } from '@/app/_components/Loader'
@@ -10,13 +11,15 @@ import { LoaderOverlay } from '@/app/_components/Loader'
 type Book = Pick<UserBookItem, 'id' | 'title' | 'author' | 'coverUrl' | 'rating' | 'notes' | 'bookmarkSlot'>;
 
 export const CouchPanel = () => {
-  const { data: books, loading } = useGet<{ books: Book[] }, Book[]>(
+  const { data: books, loading, error, refetch } = useGet<{ books: Book[] }, Book[]>(
     '/api/room/books?status=READING',
     (res) => res.books,
     ['bookmarks-updated', 'books-updated'],
+    'Could not load the books you are reading.',
   )
 
   if (loading) return <LoaderOverlay />
+  if (error) return <ErrorState message={error} onRetry={refetch} />
   if (!books?.length)
     return <EmptyState emoji="🛋️">No books in progress. Time to start one!</EmptyState>
 

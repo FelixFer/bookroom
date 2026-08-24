@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma'
-import { requireAuth, ok, err } from '@/lib/server-utils'
+import { requireAuth, ok, err, withErrors } from '@/lib/server-utils'
 
-export const GET = async () => {
+export const GET = withErrors(async () => {
   const userId = await requireAuth()
   if (!userId) return err('Unauthorized', 401)
 
@@ -21,4 +21,4 @@ export const GET = async () => {
   }))
 
   return ok({ books })
-}
+})

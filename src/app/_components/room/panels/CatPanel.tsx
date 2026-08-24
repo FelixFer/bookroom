@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import { getJson } from '@/lib/api'
+import { getApiErrorMessage, getJson } from '@/lib/api'
 import { Button } from '@/app/_components/Button'
 import { LoaderOverlay } from '@/app/_components/Loader'
 import { BookCover } from '@/app/_components/BookCover'
+import { FormError } from '@/app/_components/FormField'
 import type { UserBookItem } from '@/types/book'
 
 type Book = Pick<UserBookItem, 'id' | 'title' | 'author' | 'coverUrl' | 'status'>;
@@ -12,12 +13,17 @@ type Book = Pick<UserBookItem, 'id' | 'title' | 'author' | 'coverUrl' | 'status'
 export const CatPanel = () => {
   const [book, setBook] = useState<Book | null | 'empty'>(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const roll = useCallback(() => {
     setLoading(true)
+    setError(null)
     getJson<{ book: Book | null }>('/api/room/random')
       .then((data) => setBook(data.book ?? 'empty'))
-      .catch(console.error)
+      .catch((err) => {
+        console.error('Failed to pick a random book:', err)
+        setError(getApiErrorMessage(err, 'The cat could not fetch a recommendation.'))
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -33,6 +39,8 @@ export const CatPanel = () => {
             Surprise me!
           </Button>
         )}
+
+        <FormError error={error} />
 
         {book === 'empty' && (
           <p className="form-help">Your shelf is empty. Add some books first!</p>

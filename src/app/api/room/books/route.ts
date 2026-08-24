@@ -1,8 +1,8 @@
 import { prisma } from '@/lib/prisma'
-import { requireAuth, ok, err, toUserBookItem, userBookSelect } from '@/lib/server-utils'
+import { requireAuth, ok, err, toUserBookItem, userBookSelect, withErrors } from '@/lib/server-utils'
 import type { ReadingStatus } from '@/generated/prisma/enums'
 
-export const GET = async (request: Request) => {
+export const GET = withErrors(async (request: Request) => {
   const userId = await requireAuth()
   if (!userId) return err('Unauthorized', 401)
 
@@ -16,4 +16,4 @@ export const GET = async (request: Request) => {
   })
 
   return ok({ books: userBooks.map(toUserBookItem) })
-}
+})

@@ -5,6 +5,8 @@ import { prisma } from '@/lib/prisma'
 import { verifyPassword } from '@/lib/password'
 import { normalizeEmail } from '@/lib/validation'
 
+const INVALID_CREDENTIALS = 'Incorrect email or password'
+
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
 
@@ -23,20 +25,22 @@ export const authOptions: NextAuthOptions = {
         const normalizedEmail = normalizeEmail(email)
         if (!normalizedEmail) throw new Error('Email is required')
 
+        let user
         try {
-          const user = await prisma.user.findUnique({
+          user = await prisma.user.findUnique({
             where: { email: normalizedEmail },
             select: { id: true, email: true, name: true, passwordHash: true },
           })
-          if (!user) throw new Error('Incorrect email or password')
-          if (!verifyPassword(password, user.passwordHash))
-            throw new Error('Incorrect email or password')
-
-          return { id: user.id, email: user.email, name: user.name ?? undefined }
         } catch (e) {
-          if (e instanceof Error) throw e
+          // Never surface infrastructure details to the sign-in form.
+          console.error('Credentials lookup failed:', e)
           throw new Error('Login failed. Please try again.')
         }
+
+        if (!user) throw new Error(INVALID_CREDENTIALS)
+        if (!verifyPassword(password, user.passwordHash)) throw new Error(INVALID_CREDENTIALS)
+
+        return { id: user.id, email: user.email, name: user.name ?? undefined }
       },
     }),
   ],

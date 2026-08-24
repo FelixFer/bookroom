@@ -1,14 +1,16 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getJson } from '@/lib/api'
+import { getApiErrorMessage, getJson } from '@/lib/api'
 
 export const useGet = <TResponse, TData = TResponse>(
   url: string | null,
   select?: (res: TResponse) => TData,
   refetchEvent?: string | string[],
+  errorFallback = 'Could not load this. Please try again.',
 ) => {
   const [data, setData] = useState<TData | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [fetchedUrl, setFetchedUrl] = useState<string | null>(null)
   const selectRef = useRef(select)
   const refetchEventRef = useRef(refetchEvent)
@@ -27,10 +29,14 @@ export const useGet = <TResponse, TData = TResponse>(
       .then((res) => {
         const pick = selectRef.current
         setData(pick ? pick(res) : (res as unknown as TData))
+        setError(null)
       })
-      .catch(console.error)
+      .catch((err) => {
+        console.error(`GET ${url} failed:`, err)
+        setError(getApiErrorMessage(err, errorFallback))
+      })
       .finally(() => setFetchedUrl(url))
-  }, [url])
+  }, [url, errorFallback])
 
   useEffect(() => {
     refetch()
@@ -46,5 +52,5 @@ export const useGet = <TResponse, TData = TResponse>(
 
   const loading = url !== null && fetchedUrl !== url
 
-  return { data, loading, refetch }
+  return { data, loading, error, refetch }
 }

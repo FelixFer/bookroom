@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { LoaderOverlay } from '@/app/_components/Loader'
 import { Button } from '@/app/_components/Button'
-import { getJson, putJson } from '@/lib/api'
+import { getApiErrorMessage, getJson, putJson } from '@/lib/api'
 import { BOOKMARK_KEYS, BOOKMARK_COLORS, MAX_BOOKMARK_LABEL_LENGTH, type BookmarkKey, type TBookMark } from '@/lib/bookmarks'
 import { FormError } from '@/app/_components/FormField'
 import { useSubmit } from '@/hooks/useSubmit'
@@ -22,6 +22,7 @@ type Props = {
 
 export const BookmarkPanel = ({ isOpen }: Props) => {
   const [erasing, setErasing] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [focusIndex, setFocusIndex] = useState<BookmarkKey | null>(null)
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
   const [bookmarks, setBookmarks] = useState<Record<BookmarkKey, string>>({
@@ -63,8 +64,12 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
           if (key) map[key] = b.label ?? ''
         }
         setBookmarks(map)
+        setLoadError(null)
       })
-      .catch(console.error)
+      .catch((err) => {
+        console.error('Failed to load bookmarks:', err)
+        setLoadError(getApiErrorMessage(err, 'Could not load your bookmarks.'))
+      })
   }, [isOpen])
 
   return (
@@ -109,7 +114,7 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
             />
           </div>
         ))}
-        <FormError error={error} />
+        <FormError error={loadError ?? error} />
         <div className="flex items-center gap-2">
           <Button
             type="submit"
