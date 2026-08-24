@@ -13,7 +13,7 @@ export const POST = async (request: NextRequest) => {
   if (!email) return err('Email is required', 422)
 
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } })
-  if (!user) return err('Email not found', 404)
+  if (!user) return ok({ ok: true })
 
   const expiresAt = new Date(Date.now() + 3600000)
 
@@ -22,7 +22,8 @@ export const POST = async (request: NextRequest) => {
     const tokenHash = hashResetToken(token)
     try {
       await prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } })
-      const resetUrl = `${request.nextUrl.origin}/reset-password?token=${encodeURIComponent(token)}`
+      const baseUrl = process.env.NEXTAUTH_URL || request.nextUrl.origin
+      const resetUrl = `${baseUrl.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`
 
       const sent = await sendPasswordResetEmail(email, resetUrl)
       const response: { ok: true; resetUrl?: string } = { ok: true }

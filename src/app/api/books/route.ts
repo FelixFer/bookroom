@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { requireAuth, ok, err, parseBody, toUserBookItem, userBookSelect } from '@/lib/server-utils'
 import { DEFAULT_STATUS } from '@/types/book'
-import type { ReadingStatus } from '@/generated/prisma/enums'
+import { isReadingStatus, isValidBookmarkSlot, isValidHttpUrl } from '@/lib/validation'
 
 export const POST = async (request: Request) => {
   const userId = await requireAuth()
@@ -15,8 +15,13 @@ export const POST = async (request: Request) => {
 
   const author = typeof body.author === 'string' ? body.author.trim() || null : null
   const coverUrl = typeof body.coverUrl === 'string' ? body.coverUrl.trim() || null : null
-  const status = (typeof body.status === 'string' ? body.status : DEFAULT_STATUS) as ReadingStatus
-  const bookmarkSlot = typeof body.bookmarkSlot === 'number' ? body.bookmarkSlot : null
+  if (coverUrl && !isValidHttpUrl(coverUrl)) return err('Invalid cover URL', 422)
+
+  const status = body.status ?? DEFAULT_STATUS
+  if (!isReadingStatus(status)) return err('Invalid status', 422)
+
+  const bookmarkSlot = body.bookmarkSlot ?? null
+  if (bookmarkSlot !== null && !isValidBookmarkSlot(bookmarkSlot)) return err('Invalid bookmark slot', 422)
 
   let book = await prisma.book.findFirst({
     where: { title: { equals: title, mode: 'insensitive' }, author },

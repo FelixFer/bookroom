@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { requireAuth, ok, err } from '@/lib/server-utils'
-import { MAX_BOOKMARK_LABEL_LENGTH, BOOKMARK_LABEL_TOO_LONG } from '@/lib/bookmarks'
+import { MAX_BOOKMARK_LABEL_LENGTH, BOOKMARK_LABEL_TOO_LONG, BOOKMARK_KEYS } from '@/lib/bookmarks'
+import { isValidBookmarkSlot } from '@/lib/validation'
 
 export const GET = async (request: Request) => {
   const userId = await requireAuth()
@@ -24,12 +25,20 @@ export const PUT = async (request: Request) => {
   const body = (await request.json().catch(() => null)) as unknown
   if (!Array.isArray(body)) return err('Invalid payload', 422)
 
-  const entries = body as { slot: number; label: string | null }[]
+  if (body.length > BOOKMARK_KEYS.length) return err('Invalid payload', 422)
 
-  for (const { label } of entries) {
+  const entries: { slot: number; label: string | null }[] = []
+  for (const raw of body as unknown[]) {
+    if (!raw || typeof raw !== 'object') return err('Invalid payload', 422)
+    const { slot, label } = raw as { slot: unknown; label: unknown }
+    if (!isValidBookmarkSlot(slot)) return err('Invalid bookmark slot', 422)
+    if (label !== null && label !== undefined && typeof label !== 'string') {
+      return err('Invalid payload', 422)
+    }
     if (typeof label === 'string' && label.trim().length > MAX_BOOKMARK_LABEL_LENGTH) {
       return err(BOOKMARK_LABEL_TOO_LONG, 422)
     }
+    entries.push({ slot, label: label ?? null })
   }
 
   try {
