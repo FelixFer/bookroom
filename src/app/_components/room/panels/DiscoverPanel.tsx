@@ -10,6 +10,7 @@ import { EmptyState } from '@/app/_components/EmptyState'
 import { BookCover } from '@/app/_components/BookCover'
 import { FormError } from '@/app/_components/FormField'
 import { useSubmit } from '@/hooks/useSubmit'
+import { BOOKS_UPDATED, emitAppEvent } from '@/lib/events'
 
 type OpenLibBook = {
   key: string;
@@ -48,7 +49,7 @@ export const DiscoverPanel = () => {
         status: DEFAULT_STATUS,
       })
       setBookState((prev) => ({ ...prev, [book.key]: 'added' }))
-      window.dispatchEvent(new CustomEvent('books-updated'))
+      emitAppEvent(BOOKS_UPDATED)
     } catch (err: unknown) {
       // 409 = already in collection
       if (axios.isAxiosError(err) && err.response?.status === 409) {

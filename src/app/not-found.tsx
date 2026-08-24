@@ -1,18 +1,11 @@
 import { Button } from '@/app/_components/Button'
 import { GoBackButton } from '@/app/_components/GoBackButton'
+import { DayNightBackground } from '@/app/_components/DayNightBackground'
 
 export default function NotFound() {
   return (
     <div className="page-center">
-      <div
-        className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat dark:hidden"
-        style={{ backgroundImage: "url('/not-found-day.png')" }}
-      />
-      <div
-        className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-center bg-no-repeat dark:block"
-        style={{ backgroundImage: "url('/not-found-night.png')" }}
-      />
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-white/20 dark:bg-black/30" />
+      <DayNightBackground day="/not-found-day.png" night="/not-found-night.png" tint />
 
       <div className="not-found-card">
         <h1 className="page-title text-4xl">404</h1>

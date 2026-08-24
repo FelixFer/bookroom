@@ -1,11 +1,12 @@
 'use client'
 
-import { getBookmarkColor } from '@/lib/bookmarks'
 import { useGet } from '@/hooks/useGet'
 import { EmptyState } from '@/app/_components/EmptyState'
 import { BookCover } from '@/app/_components/BookCover'
+import { ShelfCard } from '@/app/_components/ShelfCard'
 import type { UserBookItem } from '@/types/book'
 import { LoaderOverlay } from '@/app/_components/Loader'
+import { BOOKS_UPDATED, BOOKMARKS_UPDATED } from '@/lib/events'
 
 type Book = Pick<UserBookItem, 'id' | 'title' | 'author' | 'coverUrl' | 'bookmarkSlot'>;
 
@@ -13,7 +14,7 @@ export const TrashPanel = () => {
   const { data: books, loading } = useGet<{ books: Book[] }, Book[]>(
     '/api/room/books?status=DROPPED',
     (res) => res.books,
-    ['bookmarks-updated', 'books-updated'],
+    [BOOKMARKS_UPDATED, BOOKS_UPDATED],
   )
 
   if (loading) return <LoaderOverlay />
@@ -24,16 +25,8 @@ export const TrashPanel = () => {
     <div className="flex flex-col gap-4">
       <p className="form-help text-xs">Books you started but didn&apos;t finish.</p>
       {books.map((b) => {
-        const bookmarkColor = getBookmarkColor(b.bookmarkSlot)
         return (
-          <div
-            key={b.id}
-            className="panel-card--shelf relative flex gap-3 opacity-70"
-            style={bookmarkColor ? { borderLeftColor: bookmarkColor, borderLeftWidth: '3px' } : undefined}
-          >
-            {b.bookmarkSlot && (
-              <div className="bookmark-card-book" style={{ backgroundColor: bookmarkColor, left: '24px' }} />
-            )}
+          <ShelfCard key={b.id} bookmarkSlot={b.bookmarkSlot} className="opacity-70">
             <BookCover
               coverUrl={b.coverUrl}
               title={b.title}
@@ -49,7 +42,7 @@ export const TrashPanel = () => {
                 </p>
               )}
             </div>
-          </div>
+          </ShelfCard>
         )
       })}
     </div>

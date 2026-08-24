@@ -2,6 +2,7 @@
 
 import { useGet } from '@/hooks/useGet'
 import { LoaderOverlay } from '@/app/_components/Loader'
+import { BOOKS_UPDATED } from '@/lib/events'
 
 type Stats = {
   totalBooks: number;
@@ -16,7 +17,7 @@ export const StatsPanel = () => {
   const { data: stats, loading } = useGet<Stats>(
     '/api/room/stats',
     undefined,
-    'books-updated'
+    BOOKS_UPDATED
   )
 
   if (loading) return <LoaderOverlay />

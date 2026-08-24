@@ -3,6 +3,7 @@
 import { useGet } from '@/hooks/useGet'
 import { EmptyState } from '@/app/_components/EmptyState'
 import { LoaderOverlay } from '@/app/_components/Loader'
+import { BOOKS_UPDATED } from '@/lib/events'
 
 type NoteBook = {
   id: string;
@@ -16,7 +17,7 @@ export const NotebookPanel = () => {
   const { data: books, loading } = useGet<{ books: NoteBook[] }, NoteBook[]>(
     '/api/room/notes',
     (res) => res.books,
-    'books-updated'
+    BOOKS_UPDATED
   )
 
   if (loading) return <LoaderOverlay />

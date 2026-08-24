@@ -14,6 +14,8 @@ import type { ReadingStatus } from '@/generated/prisma/enums'
 import { Button } from '@/app/_components/Button'
 import type { TBookMark } from '@/lib/bookmarks'
 import { useGet } from '@/hooks/useGet'
+import { BOOKS_UPDATED, BOOKMARKS_UPDATED, OPEN_BOOKMARKS, emitAppEvent } from '@/lib/events'
+import { DayNightBackground } from '@/app/_components/DayNightBackground'
 
 export type filterSelection = {
   included: number[] | null
@@ -25,7 +27,7 @@ export const KanbanBoard = () => {
   const { data: bookmarksData } = useGet<{ data: TBookMark[] }, TBookMark[]>(
     '/api/room/bookmarks?labeled=true',
     (res) => res.data,
-    ['bookmarks-updated', 'books-updated'],
+    [BOOKMARKS_UPDATED, BOOKS_UPDATED],
   )
   const bookmarks = bookmarksData ?? []
   const [editTarget, setEditTarget] = useState<UserBookItem | 'new' | null>(null)
@@ -77,11 +79,11 @@ export const KanbanBoard = () => {
 
   useEffect(() => {
     fetchBooks()
-    window.addEventListener('bookmarks-updated', fetchBooks)
-    window.addEventListener('books-updated', fetchBooks)
+    window.addEventListener(BOOKMARKS_UPDATED, fetchBooks)
+    window.addEventListener(BOOKS_UPDATED, fetchBooks)
     return () => {
-      window.removeEventListener('bookmarks-updated', fetchBooks)
-      window.removeEventListener('books-updated', fetchBooks)
+      window.removeEventListener(BOOKMARKS_UPDATED, fetchBooks)
+      window.removeEventListener(BOOKS_UPDATED, fetchBooks)
     }
   }, [fetchBooks])
 
@@ -106,7 +108,7 @@ export const KanbanBoard = () => {
 
       patchJson(`/api/books/${bookId}`, { status: newStatus })
         .then(() => {
-          window.dispatchEvent(new CustomEvent('books-updated'))
+          emitAppEvent(BOOKS_UPDATED)
           setAnnouncement(`Status changed to ${newStatus.replace(/_/g, ' ')}`)
         })
         .catch(() => setErrorToast('Failed to update status'))
@@ -259,14 +261,7 @@ export const KanbanBoard = () => {
 
   return (
     <div className='relative flex h-dvh flex-col overflow-hidden pb-2'>
-      <div
-        className='pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat dark:hidden'
-        style={{ backgroundImage: "url('/library-day.png')" }}
-      />
-      <div
-        className='pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-center bg-no-repeat dark:block'
-        style={{ backgroundImage: "url('/library-night.png')" }}
-      />
+      <DayNightBackground day='/library-day.png' night='/library-night.png' />
       <div className='pointer-events-none fixed inset-0 -z-10' />
       {/* Header */}
       <div
@@ -372,7 +367,7 @@ export const KanbanBoard = () => {
           </>
         ) : (
           <p className='text-sm' style={{ color: 'var(--kanban-text)' }}>
-            No bookmarks yet — <button type='button' onClick={() => window.dispatchEvent(new CustomEvent('open-bookmarks'))} className='underline underline-offset-2 cursor-pointer'>open the Bookmarks panel</button> to create them, then filter books by shelf.
+            No bookmarks yet — <button type='button' onClick={() => emitAppEvent(OPEN_BOOKMARKS)} className='underline underline-offset-2 cursor-pointer'>open the Bookmarks panel</button> to create them, then filter books by shelf.
           </p>
         )}
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useDialogDismiss } from '@/hooks/useDialogDismiss'
 
 type Props = {
   open: boolean;
@@ -10,23 +10,7 @@ type Props = {
 };
 
 export const RoomDrawer = ({ open, title, onClose, children }: Props) => {
-  const closeRef = useRef<HTMLButtonElement>(null)
-  const returnRef = useRef<HTMLElement | null>(null)
-
-  // Close on Escape key
-  useEffect(() => {
-    if (!open) return
-    returnRef.current = document.activeElement as HTMLElement
-    closeRef.current?.focus()
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handler)
-    return () => {
-      window.removeEventListener('keydown', handler)
-      returnRef.current?.focus()
-    }
-  }, [open, onClose])
+  const closeRef = useDialogDismiss(open, onClose)
 
   return (
     <>
