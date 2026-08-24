@@ -1,9 +1,9 @@
 import { prisma } from '@/lib/prisma'
-import { requireAuth, ok, err, parseBody, toUserBookItem, userBookSelect } from '@/lib/server-utils'
-import { DEFAULT_STATUS } from '@/types/book'
+import { requireAuth, ok, err, parseBody, toUserBookItem, userBookSelect, withErrors, isUniqueConstraintError } from '@/lib/server-utils'
+import { DEFAULT_STATUS, STATUS_ORDER } from '@/types/book'
 import type { ReadingStatus } from '@/generated/prisma/enums'
 
-export const POST = async (request: Request) => {
+export const POST = withErrors(async (request: Request) => {
   const userId = await requireAuth()
   if (!userId) return err('Unauthorized', 401)
 
@@ -15,7 +15,9 @@ export const POST = async (request: Request) => {
 
   const author = typeof body.author === 'string' ? body.author.trim() || null : null
   const coverUrl = typeof body.coverUrl === 'string' ? body.coverUrl.trim() || null : null
-  const status = (typeof body.status === 'string' ? body.status : DEFAULT_STATUS) as ReadingStatus
+  const status = (body.status ?? DEFAULT_STATUS) as ReadingStatus
+  if (!STATUS_ORDER.includes(status)) return err('Invalid status', 422)
+
   const bookmarkSlot = typeof body.bookmarkSlot === 'number' ? body.bookmarkSlot : null
 
   let book = await prisma.book.findFirst({
@@ -31,10 +33,15 @@ export const POST = async (request: Request) => {
   })
   if (existing) return err('Book already in your collection', 409)
 
-  const userBook = await prisma.userBook.create({
-    data: { userId, bookId: book.id, status, bookmarkSlot },
-    select: userBookSelect,
-  })
-
-  return ok(toUserBookItem(userBook), 201)
-}
+  try {
+    const userBook = await prisma.userBook.create({
+      data: { userId, bookId: book.id, status, bookmarkSlot },
+      select: userBookSelect,
+    })
+    return ok(toUserBookItem(userBook), 201)
+  } catch (error) {
+    // Concurrent request added the same book between the check and the insert.
+    if (isUniqueConstraintError(error)) return err('Book already in your collection', 409)
+    throw error
+  }
+})

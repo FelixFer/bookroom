@@ -10,13 +10,12 @@ const resend = () => {
   return _resend
 }
 
-export async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<boolean> {
-  try {
-    await resend().emails.send({
-      from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
-      to: email,
-      subject: 'Reset your Bookroom password',
-      html: `<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+export async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<void> {
+  const { error } = await resend().emails.send({
+    from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
+    to: email,
+    subject: 'Reset your Bookroom password',
+    html: `<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
   <tr>
     <td align="center">
       <table width="480" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;padding:40px;text-align:left">
@@ -51,10 +50,9 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
     </td>
   </tr>
 </table>`,
-    })
-    return true
-  } catch (err) {
-    console.error('Failed to send password reset email:', err)
-    return false
+  })
+
+  if (error) {
+    throw new Error(`Resend rejected the password reset email: ${error.name} — ${error.message}`)
   }
 }

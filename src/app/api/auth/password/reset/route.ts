@@ -1,10 +1,10 @@
 import { prisma } from '@/lib/prisma'
 import { hashPassword } from '@/lib/password'
 import { hashResetToken } from '@/lib/password-reset'
-import { ok, err, parseBody } from '@/lib/server-utils'
+import { ok, err, parseBody, withErrors } from '@/lib/server-utils'
 import { isValidPassword, PASSWORD_TOO_SHORT } from '@/lib/validation'
 
-export const POST = async (request: Request) => {
+export const POST = withErrors(async (request: Request) => {
   const { body, response } = await parseBody(request)
   if (!body) return response
 
@@ -30,4 +30,4 @@ export const POST = async (request: Request) => {
   ])
 
   return ok({ message: 'Password reset' })
-}
+})

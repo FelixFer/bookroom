@@ -2,6 +2,7 @@
 
 import { useGet } from '@/hooks/useGet'
 import { EmptyState } from '@/app/_components/EmptyState'
+import { ErrorState } from '@/app/_components/ErrorState'
 import { LoaderOverlay } from '@/app/_components/Loader'
 
 type NoteBook = {
@@ -13,13 +14,15 @@ type NoteBook = {
 };
 
 export const NotebookPanel = () => {
-  const { data: books, loading } = useGet<{ books: NoteBook[] }, NoteBook[]>(
+  const { data: books, loading, error, refetch } = useGet<{ books: NoteBook[] }, NoteBook[]>(
     '/api/room/notes',
     (res) => res.books,
-    'books-updated'
+    'books-updated',
+    'Could not load your notes.',
   )
 
   if (loading) return <LoaderOverlay />
+  if (error) return <ErrorState message={error} onRetry={refetch} />
   if (!books?.length)
     return (
       <EmptyState emoji="📋">

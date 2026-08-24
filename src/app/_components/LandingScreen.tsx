@@ -32,12 +32,20 @@ function LandingScreenInner() {
     e.preventDefault()
     setLoginError(null)
     setLoginLoading(true)
-    const result = await signIn('credentials', {
-      email: loginEmail.toLowerCase(),
-      password: loginPassword,
-      redirect: false,
-      callbackUrl,
-    })
+    let result
+    try {
+      result = await signIn('credentials', {
+        email: loginEmail.toLowerCase(),
+        password: loginPassword,
+        redirect: false,
+        callbackUrl,
+      })
+    } catch (err) {
+      console.error('Sign-in request failed:', err)
+      setLoginLoading(false)
+      setLoginError('Could not reach the server. Please try again.')
+      return
+    }
     setLoginLoading(false)
     if (!result?.ok) {
       setLoginError(result?.error ?? 'Login failed. Please try again.')
@@ -68,16 +76,25 @@ function LandingScreenInner() {
       return
     }
 
-    const result = await signIn('credentials', {
-      email: signupEmail,
-      password: signupPassword,
-      redirect: false,
-      callbackUrl: '/',
-    })
+    let result
+    try {
+      result = await signIn('credentials', {
+        email: signupEmail,
+        password: signupPassword,
+        redirect: false,
+        callbackUrl: '/',
+      })
+    } catch (err) {
+      console.error('Sign-in after signup failed:', err)
+    }
 
     setSignupLoading(false)
     if (!result?.ok) {
-      window.location.href = '/'
+      setLoginError(
+        'Account created, but signing you in failed. Please log in with your new credentials.',
+      )
+      setLoginEmail(signupEmail)
+      setActiveForm('login')
       return
     }
     window.location.href = result.url ?? '/'

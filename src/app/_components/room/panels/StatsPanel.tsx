@@ -1,6 +1,7 @@
 'use client'
 
 import { useGet } from '@/hooks/useGet'
+import { ErrorState } from '@/app/_components/ErrorState'
 import { LoaderOverlay } from '@/app/_components/Loader'
 
 type Stats = {
@@ -13,14 +14,16 @@ type Stats = {
 };
 
 export const StatsPanel = () => {
-  const { data: stats, loading } = useGet<Stats>(
+  const { data: stats, loading, error, refetch } = useGet<Stats>(
     '/api/room/stats',
     undefined,
-    'books-updated'
+    'books-updated',
+    'Could not load your stats.',
   )
 
   if (loading) return <LoaderOverlay />
-  if (!stats) return <p className="form-error">Failed to load stats.</p>
+  if (error || !stats)
+    return <ErrorState message={error ?? 'Failed to load stats.'} onRetry={refetch} />
 
   const year = new Date().getFullYear()
 

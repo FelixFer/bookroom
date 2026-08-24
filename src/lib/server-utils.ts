@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/auth'
 import { NextResponse } from 'next/server'
+import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 
 export function ok<T>(data: T, status = 200) {
@@ -9,6 +10,26 @@ export function ok<T>(data: T, status = 200) {
 
 export function err(error: string, status = 400) {
   return NextResponse.json({ error }, { status })
+}
+
+export const isUniqueConstraintError = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
+
+/**
+ * Wraps a route handler so unexpected failures are logged and answered with a
+ * JSON error body instead of bubbling up as an opaque framework 500.
+ */
+export function withErrors<TArgs extends unknown[]>(
+  handler: (...args: TArgs) => Promise<Response>,
+) {
+  return async (...args: TArgs): Promise<Response> => {
+    try {
+      return await handler(...args)
+    } catch (error) {
+      console.error('Unhandled API error:', error)
+      return err('Something went wrong. Please try again.', 500)
+    }
+  }
 }
 
 export async function requireAuth(): Promise<string | null> {
