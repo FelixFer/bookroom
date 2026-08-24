@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { RoomDrawer } from './RoomDrawer'
 import { BookmarkPanel } from './panels/BookmarkPanel'
+import { OPEN_BOOKMARKS } from '@/lib/events'
 
 type Props = {
   classname?: string;
@@ -14,8 +15,8 @@ export const BookMarkTrigger = ({ classname }: Props) => {
 
   useEffect(() => {
     const open = () => setShowPanel(true)
-    window.addEventListener('open-bookmarks', open)
-    return () => window.removeEventListener('open-bookmarks', open)
+    window.addEventListener(OPEN_BOOKMARKS, open)
+    return () => window.removeEventListener(OPEN_BOOKMARKS, open)
   }, [])
 
   function handleClick() {

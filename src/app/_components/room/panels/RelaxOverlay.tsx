@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
 import Image from 'next/image'
 import { useTheme } from '../../ThemeContext'
+import { useEscapeClose } from '@/hooks/useDialogDismiss'
 
 type Props = {
   open: boolean;
@@ -13,14 +13,7 @@ export const RelaxOverlay = ({ open, onClose }: Props) => {
   const { isDark } = useTheme()
   const relaxBg = isDark ? '/room-relax-night.png' : '/room-relax-day.png'
 
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [open, onClose])
+  useEscapeClose(open, onClose)
 
   if (!open) return null
 

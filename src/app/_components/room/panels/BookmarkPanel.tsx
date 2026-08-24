@@ -7,6 +7,7 @@ import { getJson, putJson } from '@/lib/api'
 import { BOOKMARK_KEYS, BOOKMARK_COLORS, MAX_BOOKMARK_LABEL_LENGTH, type BookmarkKey, type TBookMark } from '@/lib/bookmarks'
 import { FormError } from '@/app/_components/FormField'
 import { useSubmit } from '@/hooks/useSubmit'
+import { BOOKMARKS_UPDATED, emitAppEvent } from '@/lib/events'
 
 const PLACEHOLDERS: Record<BookmarkKey, string> = {
   first: 'Favorites',
@@ -50,7 +51,7 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
       label: bookmarks[key],
     }))
     await putJson('/api/room/bookmarks', data)
-    window.dispatchEvent(new CustomEvent('bookmarks-updated'))
+    emitAppEvent(BOOKMARKS_UPDATED)
   })
 
   useEffect(() => {

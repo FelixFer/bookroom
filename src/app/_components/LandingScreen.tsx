@@ -7,6 +7,7 @@ import { getApiErrorMessage, postJson } from '@/lib/api'
 import { Button } from '@/app/_components/Button'
 import { LoaderOverlay } from '@/app/_components/Loader'
 import { MAX_NAME_LENGTH } from '@/lib/validation'
+import { DayNightBackground } from '@/app/_components/DayNightBackground'
 
 function LandingScreenInner() {
   const searchParams = useSearchParams()
@@ -86,18 +87,7 @@ function LandingScreenInner() {
   return (
     <>
       <div className="page-center">
-        {/* Background — light mode */}
-        <div
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat dark:hidden"
-          style={{ backgroundImage: "url('/auth-day.png')" }}
-        />
-        {/* Background — dark mode */}
-        <div
-          className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-center bg-no-repeat dark:block"
-          style={{ backgroundImage: "url('/auth-night.png')" }}
-        />
-        {/* Tint overlay */}
-        <div className="pointer-events-none fixed inset-0 -z-10 bg-white/20 dark:bg-black/30" />
+        <DayNightBackground day="/auth-day.png" night="/auth-night.png" tint />
 
         <div className="landing-layout">
           {/* Brand card */}

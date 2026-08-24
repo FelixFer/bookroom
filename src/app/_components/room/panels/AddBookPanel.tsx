@@ -8,6 +8,7 @@ import { LoaderOverlay } from '@/app/_components/Loader'
 import { TextField, FormError } from '@/app/_components/FormField'
 import { StatusSelect, BookmarkSelect } from '@/app/_components/BookFormFields'
 import { useSubmit } from '@/hooks/useSubmit'
+import { BOOKS_UPDATED, emitAppEvent } from '@/lib/events'
 
 type Props = {
   onClose: () => void;
@@ -35,7 +36,7 @@ export const AddBookPanel = ({ onClose }: Props) => {
     setAuthor('')
     setCoverUrl('')
     setStatus(DEFAULT_STATUS)
-    window.dispatchEvent(new CustomEvent('books-updated'))
+    emitAppEvent(BOOKS_UPDATED)
   })
 
   if (success) {

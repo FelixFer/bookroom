@@ -6,6 +6,7 @@ import type { UserBookItem } from '@/types/book'
 import { Button } from '@/app/_components/Button'
 import { BookCover } from '@/app/_components/BookCover'
 import { getBookmarkColor } from '@/lib/bookmarks'
+import { StarRating } from '@/app/_components/StarRating'
 
 type Props = {
   book: UserBookItem;
@@ -114,8 +115,7 @@ export const KanbanCard = ({ book, onEdit, onDelete, selectionMode, selected, on
             {book.rating && (
               <span className='text-xs text-amber-500' aria-label={`Rated ${book.rating} out of 5`}>
                 <span aria-hidden='true'>
-                  {'★'.repeat(book.rating)}
-                  {'☆'.repeat(5 - book.rating)}
+                  <StarRating rating={book.rating} />
                 </span>
               </span>
             )}
@@ -179,7 +179,7 @@ export const KanbanCardOverlay = ({ book }: { book: UserBookItem }) => {
         )}
         {book.rating && (
           <p className='mt-1 text-xs text-amber-500'>
-            {'★'.repeat(book.rating)}{'☆'.repeat(5 - book.rating)}
+            <StarRating rating={book.rating} />
           </p>
         )}
       </div>
