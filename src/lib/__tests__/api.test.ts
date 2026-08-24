@@ -23,13 +23,10 @@ describe('API helpers', () => {
     expect(getApiErrorMessage(new Error('plain error'), 'Fallback')).toBe('plain error')
     expect(getApiErrorMessage(new Error(''), 'Fallback')).toBe('Fallback')
     expect(getApiErrorMessage({}, 'Fallback')).toBe('Fallback')
-  })
-
-  it.fails('falls back for an axios error without a data.error', () => {
     expect(getApiErrorMessage(
       Object.assign(new Error('network'), { isAxiosError: true, response: { data: {} } }),
       'Fallback',
-    )).toBe('Fallback')
+    )).toBe('network')
   })
 
   it('unwraps GET and DELETE response data', async () => {

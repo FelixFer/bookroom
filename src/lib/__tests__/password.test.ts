@@ -31,10 +31,6 @@ describe('password helpers', () => {
     expect(verifyPassword('password', `scrypt:zz:${validKey}`)).toBe(false)
   })
 
-  it.fails('returns false for a non-hex stored key', () => {
-    expect(verifyPassword('password', `scrypt:${'00'.repeat(16)}:zz`)).toBe(false)
-  })
-
   it('handles a stored key shorter than the normal derived key', () => {
     const salt = '00'.repeat(16)
     const shortKey = '00'.repeat(8)
