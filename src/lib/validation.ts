@@ -16,3 +16,34 @@ export const normalizeName = (value: unknown) =>
 
 export const isValidName = (name: string) =>
   /^[A-Za-z0-9]+$/.test(name) && name.length <= MAX_NAME_LENGTH
+
+export const MAX_NOTES_LENGTH = 2000
+
+export const NOTES_TOO_LONG = `Notes must be ${MAX_NOTES_LENGTH} characters or fewer`
+
+export const READING_STATUSES = [
+  'PLAN_TO_READ',
+  'READING',
+  'ON_HOLD',
+  'DROPPED',
+  'COMPLETED',
+  'RE_READING',
+] as const
+
+export const isReadingStatus = (value: unknown): value is (typeof READING_STATUSES)[number] =>
+  typeof value === 'string' && (READING_STATUSES as readonly string[]).includes(value)
+
+export const isValidRating = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5
+
+export const isValidBookmarkSlot = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5
+
+export const isValidHttpUrl = (value: string) => {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
