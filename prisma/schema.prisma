@@ -32,38 +32,110 @@ model User {
   userBooks UserBook[]
   passwordResetTokens PasswordResetToken[]
   Bookmark  Bookmark[]
+  readingEntries ReadingEntry[]
+  readingSessions ReadingSession[]
+  readingGoals ReadingGoal[]
 }
 
 model Book {
-  id        String   @id @default(cuid())
-  title     String
-  author    String?
-  coverUrl  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  openLibraryKey String?  @unique
+  isbn13         String?  @unique
+  title          String
+  author         String?
+  coverUrl       String?
+  pageCount      Int?
+  publishedYear  Int?
+  subjects       String[] @default([])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   userBooks UserBook[]
+
+  @@index([title])
 }
 
 model UserBook {
-  id        String        @id @default(cuid())
-  userId    String
-  bookId    String
-  status    ReadingStatus @default(PLAN_TO_READ)
-  bookmarkSlot  Int?
-  rating    Int?          // 1-5
-  notes     String?
-  favorite  Boolean       @default(false)
+  id           String        @id @default(cuid())
+  userId       String
+  bookId       String
+  status       ReadingStatus @default(PLAN_TO_READ)
+  bookmarkSlot Int?
+  rating       Int?          // 1-5
+  notes        String?
+  favorite     Boolean       @default(false)
+  currentPage  Int?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  rereadCount  Int           @default(0)
 
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book     Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  entries  ReadingEntry[]
+  sessions ReadingSession[]
 
   @@unique([userId, bookId])
   @@index([userId])
+  @@index([userId, status, updatedAt])
+  @@index([userId, finishedAt])
+  @@index([userId, favorite])
+  @@index([userId, bookmarkSlot])
   @@index([bookId])
+}
+
+enum EntryKind {
+  NOTE
+  QUOTE
+}
+
+model ReadingEntry {
+  id         String    @id @default(cuid())
+  userId     String
+  userBookId String
+  kind       EntryKind @default(NOTE)
+  content    String
+  page       Int?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBook UserBook @relation(fields: [userBookId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userBookId, createdAt])
+}
+
+model ReadingSession {
+  id              String   @id @default(cuid())
+  userId          String
+  userBookId      String?
+  durationSeconds Int
+  pagesRead       Int?
+  sessionDate     String
+  createdAt       DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBook UserBook? @relation(fields: [userBookId], references: [id], onDelete: SetNull)
+
+  @@index([userId, sessionDate])
+  @@index([userBookId])
+}
+
+model ReadingGoal {
+  id          String   @id @default(cuid())
+  userId      String
+  year        Int
+  targetBooks Int
+  targetPages Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
 }
 
 model PasswordResetToken {

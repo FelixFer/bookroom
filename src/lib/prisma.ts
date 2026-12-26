@@ -12,12 +12,14 @@ if (!connectionString) {
   throw new Error('DATABASE_URL is not set')
 }
 
-const pool = globalForPrisma.pool ?? new Pool({ connectionString })
+const pool = globalForPrisma.pool ?? new Pool({
+  connectionString,
+  max: 5,
+  idleTimeoutMillis: 20_000,
+})
 
 export const prisma =
   globalForPrisma.prisma ?? new PrismaClient({ adapter: new PrismaPg(pool) })
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma
-  globalForPrisma.pool = pool
-}
+globalForPrisma.prisma = prisma
+globalForPrisma.pool = pool

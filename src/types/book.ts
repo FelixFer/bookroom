@@ -6,12 +6,34 @@ export type UserBookItem = {
   title: string;
   author: string | null;
   coverUrl: string | null;
+  pageCount: number | null;
+  publishedYear: number | null;
+  subjects: string[];
+  openLibraryKey: string | null;
+  isbn13: string | null;
   status: ReadingStatus;
   bookmarkSlot: number | null;
   rating: number | null;
   notes: string | null;
   favorite: boolean;
-  updatedAt: string; // ISO string (serialized from Prisma Date)
+  currentPage: number | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  rereadCount: number;
+  updatedAt: string;
+};
+
+export type OpenLibSearchResult = {
+  key: string;
+  title: string;
+  author: string | null;
+  author_name?: string[];
+  cover_i?: number;
+  coverUrl: string | null;
+  first_publish_year?: number;
+  pageCount: number | null;
+  isbn13: string | null;
+  subjects: string[];
 };
 
 export const DEFAULT_STATUS: ReadingStatus = 'PLAN_TO_READ'
