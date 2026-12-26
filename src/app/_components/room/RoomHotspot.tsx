@@ -7,6 +7,7 @@ type Props = {
   left: number;
   width: number;
   height: number;
+  badge?: string;
   onClick: (id: string) => void;
 };
 
@@ -17,12 +18,13 @@ export const RoomHotspot = ({
   left,
   width,
   height,
+  badge,
   onClick,
 }: Props) => (
   <button
     className="room-hotspot"
     data-id={id}
-    aria-label={label}
+    aria-label={badge ? `${label} (${badge})` : label}
     style={{
       top: `${top}%`,
       left: `${left}%`,
@@ -31,6 +33,7 @@ export const RoomHotspot = ({
     }}
     onClick={() => onClick(id)}
   >
+    {badge && <span className="room-hotspot__badge" aria-hidden="true">{badge}</span>}
     <span className="room-hotspot__label">{label}</span>
   </button>
 )

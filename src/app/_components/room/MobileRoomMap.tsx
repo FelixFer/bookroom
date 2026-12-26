@@ -2,68 +2,34 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import Image from 'next/image'
-
-// ─── Constants ────────────────────────────────────────────────────────────────
+import { ROOM_HOTSPOTS, type HotspotDef, type HotspotId } from './hotspots'
 
 const IMG_W = 1672
 const IMG_H = 941
-const MINIMAP_W = 90
-const MINIMAP_H = Math.round(MINIMAP_W * (IMG_H / IMG_W)) // ~51px
-const SWIPE_VELOCITY_THRESHOLD = 0.3 // px/ms
+const MINIMAP_W = 78
+const MINIMAP_H = Math.round(MINIMAP_W * (IMG_H / IMG_W))
+const SWIPE_VELOCITY_THRESHOLD = 0.3
 
 const ZONE_CENTERS = { left: 0.15, center: 0.50, right: 0.85 } as const
-type Zone = keyof typeof ZONE_CENTERS;
+type Zone = keyof typeof ZONE_CENTERS
 const ZONE_ORDER: Zone[] = ['left', 'center', 'right']
-
-type HotspotDef = {
-  id: string;
-  label: string;
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-};
-
-const HOTSPOTS: HotspotDef[] = [
-  { id: 'bookshelf-left', label: 'Add Book', top: 15, left: 9, width: 13.7, height: 38.5 },
-  { id: 'bookshelf-right', label: 'Collection', top: 14, left: 79.3, width: 13.2, height: 49 },
-  { id: 'window', label: 'Relax', top: 9, left: 30, width: 39.5, height: 41 },
-  { id: 'statspaper', label: 'Stats', top: 34.2, left: 23, width: 1.6, height: 7.5 },
-  { id: 'cat', label: 'Surprise', top: 80, left: 10, width: 19, height: 15.5 },
-  { id: 'couch', label: 'Reading', top: 78, left: 40, width: 15, height: 15.5 },
-  { id: 'globe', label: 'Discover', top: 1, left: 10.6, width: 9.25, height: 15 },
-  { id: 'notebook', label: 'Notes', top: 52, left: 48, width: 10.5, height: 5 },
-  { id: 'trash', label: 'Dropped', top: 71, left: 55, width: 4.8, height: 10 },
-]
-
-// ─── Geometry helpers ─────────────────────────────────────────────────────────
-
-function getImageWidth(): number {
-  return window.innerHeight * (IMG_W / IMG_H)
-}
-
-function getMaxPan(): number {
-  return Math.max(0, getImageWidth() - window.innerWidth)
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-function zoneToOffset(zone: Zone): number {
-  const imgW = getImageWidth()
-  const vpW = window.innerWidth
+function resolveStageWidth(measured: number): number {
+  if (measured > 0) return measured
+  return typeof window !== 'undefined' ? window.innerHeight * (IMG_W / IMG_H) : IMG_W
+}
+
+function zoneToOffset(zone: Zone, stageWidth: number): number {
+  const imgW = resolveStageWidth(stageWidth)
+  const vpW = typeof window !== 'undefined' ? window.innerWidth : 375
   const maxPan = Math.max(0, imgW - vpW)
   const raw = -(ZONE_CENTERS[zone] * imgW) + vpW / 2
   return clamp(raw, -maxPan, 0)
 }
-
-// ─── MobileHotspot ────────────────────────────────────────────────────────────
-
-type HotspotProps = HotspotDef & {
-  onTap: (id: string) => void;
-  dragRef: React.RefObject<DragState | null>;
-};
 
 type DragState = {
   startX: number;
@@ -72,13 +38,29 @@ type DragState = {
   lastTime: number;
   velocity: number;
   hasMoved: boolean;
-};
+}
 
-const MobileHotspot = ({ id, label, top, left, width, height, onTap, dragRef }: HotspotProps) => (
+type HotspotProps = HotspotDef & {
+  badge?: string;
+  onTap: (id: HotspotId) => void;
+  dragRef: React.RefObject<DragState | null>;
+}
+
+const MobileHotspot = ({
+  id,
+  label,
+  top,
+  left,
+  width,
+  height,
+  badge,
+  onTap,
+  dragRef,
+}: HotspotProps) => (
   <button
     className="room-map__hotspot"
     data-id={id}
-    aria-label={label}
+    aria-label={badge ? `${label} (${badge})` : label}
     style={{
       top: `${top}%`,
       left: `${left}%`,
@@ -87,69 +69,81 @@ const MobileHotspot = ({ id, label, top, left, width, height, onTap, dragRef }: 
     }}
     onTouchEnd={(e) => {
       if (!dragRef.current?.hasMoved) {
-        e.preventDefault() // suppress the follow-up synthetic click on touch devices
+        e.preventDefault()
         e.stopPropagation()
         onTap(id)
       }
     }}
     onClick={() => {
-      // Fallback for mouse clicks (DevTools emulation, desktop testing)
-      // On real touch, onTouchEnd + preventDefault suppresses this event
       onTap(id)
     }}
   >
+    <span className="room-map__hotspot-pip" aria-hidden="true" />
+    {badge && <span className="room-hotspot__badge" aria-hidden="true">{badge}</span>}
     <span className="room-map__hotspot-label">{label}</span>
   </button>
 )
 
-// ─── MobileMapMinimap ─────────────────────────────────────────────────────────
-
 const MobileMapMinimap = ({
   offset,
-  isDark,
   stageWidth,
+  onPickZone,
 }: {
   offset: number;
-  isDark: boolean;
   stageWidth: number;
+  onPickZone: (zone: Zone) => void;
 }) => {
-  // Use the actual rendered stage offsetWidth as the source of truth.
-  // Falls back to window-based estimate only before the first DOM measurement.
-  const imgW = stageWidth > 0
-    ? stageWidth
-    : (typeof window !== 'undefined' ? getImageWidth() : IMG_W)
+  const imgW = resolveStageWidth(stageWidth)
   const vpW = typeof window !== 'undefined' ? window.innerWidth : 375
-  // Percentages resolve against the minimap's inner box, so the 2px border
-  // doesn't skew positions the way px math against MINIMAP_W did
-  const rectW = (vpW / imgW) * 100
-  const rectLeft = (-offset / imgW) * 100
+  const rectW = Math.min(100, (vpW / imgW) * 100)
+  const rectLeft = clamp((-offset / imgW) * 100, 0, Math.max(0, 100 - rectW))
+
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const frac = (e.clientX - rect.left) / rect.width
+    if (frac < 0.33) onPickZone('left')
+    else if (frac > 0.67) onPickZone('right')
+    else onPickZone('center')
+  }
 
   return (
-    <div className="room-map__minimap" style={{ height: MINIMAP_H }}>
+    <button
+      type="button"
+      className="room-map__minimap"
+      style={{ height: MINIMAP_H }}
+      onClick={handleClick}
+      aria-label="Room minimap — tap to jump to left, center, or right"
+    >
       <Image
         className="room-map__minimap-img"
-        src={isDark ? '/room-night.png' : '/room-day.png'}
+        src="/room-day.png"
         alt=""
         fill
-        sizes="90px"
+        sizes="78px"
+        unoptimized
+      />
+      <Image
+        className="room-map__minimap-img room-map__minimap-img--night"
+        src="/room-night.png"
+        alt=""
+        fill
+        sizes="78px"
         unoptimized
       />
       <div
         className="room-map__minimap-rect"
         style={{ width: `${rectW}%`, left: `${rectLeft}%` }}
       />
-    </div>
+    </button>
   )
 }
 
-// ─── MobileRoomMap ────────────────────────────────────────────────────────────
-
 type Props = {
-  isDark: boolean;
-  onHotspot: (id: string) => void;
-};
+  badges?: Partial<Record<HotspotId, string>>;
+  onHotspot: (id: HotspotId) => void;
+}
 
-export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
+export const MobileRoomMap = ({ badges, onHotspot }: Props) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const drag = useRef<DragState | null>(null)
@@ -157,34 +151,33 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
   const [offset, setOffset] = useState(0)
   const [isAnimating, setIsAnimating] = useState(false)
   const [activeZone, setActiveZone] = useState<Zone>('center')
-  // Actual rendered stage width — ground truth for all pan/minimap calculations.
-  // Avoids 100vh vs window.innerHeight discrepancy on mobile browsers.
   const [stageWidth, setStageWidth] = useState(0)
+  const [showLabels, setShowLabels] = useState(false)
 
-  // ── Snap to zone ────────────────────────────────────────────────────────────
   const snapToZone = useCallback((zone: Zone) => {
+    const measured = stageRef.current?.offsetWidth ?? 0
     setActiveZone(zone)
     setIsAnimating(true)
-    setOffset(zoneToOffset(zone))
-    setTimeout(() => setIsAnimating(false), 320)
+    setOffset(zoneToOffset(zone, measured))
+    window.setTimeout(() => setIsAnimating(false), 320)
   }, [])
 
-  // ── Init + resize ────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (stageRef.current) setStageWidth(stageRef.current.offsetWidth)
-    setOffset(zoneToOffset('center'))
+    const measured = stageRef.current?.offsetWidth ?? 0
+    setStageWidth(measured)
+    setOffset(zoneToOffset('center', measured))
   }, [])
 
   useEffect(() => {
     const handleResize = () => {
-      if (stageRef.current) setStageWidth(stageRef.current.offsetWidth)
-      setOffset(zoneToOffset(activeZone))
+      const measured = stageRef.current?.offsetWidth ?? 0
+      setStageWidth(measured)
+      setOffset(zoneToOffset(activeZone, measured))
     }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [activeZone])
 
-  // ── Non-passive touchmove to prevent page scroll ─────────────────────────────
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
@@ -195,7 +188,6 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
     return () => el.removeEventListener('touchmove', handler)
   }, [])
 
-  // ── Touch handlers ───────────────────────────────────────────────────────────
   const handleTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0]
     drag.current = {
@@ -216,9 +208,9 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
 
     if (Math.abs(dx) > 8) drag.current.hasMoved = true
 
-    const maxPan = getMaxPan()
-    const raw = drag.current.startOffset + dx
-    const clamped = clamp(raw, -maxPan, 0)
+    const imgW = resolveStageWidth(stageRef.current?.offsetWidth ?? stageWidth)
+    const maxPan = Math.max(0, imgW - window.innerWidth)
+    const clamped = clamp(drag.current.startOffset + dx, -maxPan, 0)
 
     const dt = e.timeStamp - drag.current.lastTime
     if (dt > 0) {
@@ -235,7 +227,7 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
     const { velocity } = drag.current
     drag.current = null
 
-    const imgW = getImageWidth()
+    const imgW = resolveStageWidth(stageRef.current?.offsetWidth ?? stageWidth)
     const vpW = window.innerWidth
     const currentCenterFraction = (-offset + vpW / 2) / imgW
 
@@ -243,28 +235,22 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
 
     if (Math.abs(velocity) >= SWIPE_VELOCITY_THRESHOLD) {
       const currentIdx = ZONE_ORDER.indexOf(activeZone)
-      if (velocity > 0) {
-        // finger moved right → reveal left zone
-        targetZone = ZONE_ORDER[Math.max(0, currentIdx - 1)]
-      } else {
-        // finger moved left → reveal right zone
-        targetZone = ZONE_ORDER[Math.min(ZONE_ORDER.length - 1, currentIdx + 1)]
-      }
+      targetZone =
+        velocity > 0
+          ? ZONE_ORDER[Math.max(0, currentIdx - 1)]
+          : ZONE_ORDER[Math.min(ZONE_ORDER.length - 1, currentIdx + 1)]
     } else {
-      // snap to nearest zone by center fraction
-      const nearest = ZONE_ORDER.reduce((best, z) =>
+      targetZone = ZONE_ORDER.reduce((best, z) =>
         Math.abs(ZONE_CENTERS[z] - currentCenterFraction) <
           Math.abs(ZONE_CENTERS[best] - currentCenterFraction)
           ? z
-          : best
+          : best,
       )
-      targetZone = nearest
     }
 
     snapToZone(targetZone)
   }
 
-  // ── Nav arrow handlers ───────────────────────────────────────────────────────
   const goLeft = () => {
     const idx = ZONE_ORDER.indexOf(activeZone)
     if (idx > 0) snapToZone(ZONE_ORDER[idx - 1])
@@ -275,16 +261,14 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
   }
   const goCenter = () => snapToZone('center')
 
-  // ── Render ───────────────────────────────────────────────────────────────────
   return (
     <div
-      className="room-map"
+      className={`room-map${showLabels ? ' room-map--show-labels' : ''}`}
       ref={containerRef}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Pannable stage */}
       <div
         ref={stageRef}
         className={`room-map__stage${isAnimating ? ' room-map__stage--animating' : ''}`}
@@ -292,30 +276,58 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
       >
         <Image
           className="room-map__image"
-          src={isDark ? '/room-night.png' : '/room-day.png'}
-          alt="Cozy pixel-art room"
+          src="/room-day.png"
+          alt="Cozy pixel-art room in daylight"
           fill
           sizes="100vw"
           draggable={false}
           unoptimized
           priority
         />
-        {HOTSPOTS.map((h) => (
-          <MobileHotspot key={h.id} {...h} onTap={onHotspot} dragRef={drag} />
+        <Image
+          className="room-map__image room-map__image--night"
+          src="/room-night.png"
+          alt="Cozy pixel-art room at night"
+          fill
+          sizes="100vw"
+          draggable={false}
+          unoptimized
+          priority
+        />
+        {ROOM_HOTSPOTS.map((h) => (
+          <MobileHotspot
+            key={h.id}
+            {...h}
+            badge={badges?.[h.id]}
+            onTap={onHotspot}
+            dragRef={drag}
+          />
         ))}
       </div>
 
-      {/* Zone nav arrows — fixed, outside stage */}
+      <button
+        type="button"
+        className={`room-map__labels-btn${showLabels ? ' room-map__labels-btn--active' : ''}`}
+        onClick={() => setShowLabels((prev) => !prev)}
+        aria-pressed={showLabels}
+        aria-label={showLabels ? 'Hide room labels' : 'Show room labels'}
+        title={showLabels ? 'Hide room labels' : 'Show room labels'}
+      >
+        Aa
+      </button>
+
       <div className="room-map__nav">
         <button
+          type="button"
           className="room-map__nav-btn"
           onClick={goLeft}
           disabled={activeZone === 'left'}
-          aria-label="Pan to bookshelf"
+          aria-label="Pan to left bookshelf"
         >
           ←
         </button>
         <button
+          type="button"
           className="room-map__nav-btn room-map__nav-btn--center"
           onClick={goCenter}
           aria-label="Center view"
@@ -323,17 +335,21 @@ export const MobileRoomMap = ({ isDark, onHotspot }: Props) => {
           ●
         </button>
         <button
+          type="button"
           className="room-map__nav-btn"
           onClick={goRight}
           disabled={activeZone === 'right'}
-          aria-label="Pan to collection"
+          aria-label="Pan to collection shelf"
         >
           →
         </button>
       </div>
 
-      {/* Minimap — fixed, outside stage */}
-      <MobileMapMinimap offset={offset} isDark={isDark} stageWidth={stageWidth} />
+      <MobileMapMinimap
+        offset={offset}
+        stageWidth={stageWidth}
+        onPickZone={snapToZone}
+      />
     </div>
   )
 }

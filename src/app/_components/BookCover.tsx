@@ -19,10 +19,15 @@ const isOpenLibrary = (url: string) => {
 }
 
 export const BookCover = ({ coverUrl, title, className, placeholderClassName }: Props) => {
-  const [loaded, setLoaded] = useState(false)
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
 
-  if (coverUrl) {
-    const handleLoad = () => setLoaded(true)
+  const canRenderCover = Boolean(coverUrl) && failedUrl !== coverUrl
+
+  if (canRenderCover && coverUrl) {
+    const loaded = loadedUrl === coverUrl
+    const handleLoad = () => setLoadedUrl(coverUrl)
+    const handleError = () => setFailedUrl(coverUrl)
     const skeletonClass = `book-cover-skeleton ${loaded ? 'is-loaded' : ''} ${className}`
 
     if (isOpenLibrary(coverUrl)) {
@@ -35,6 +40,7 @@ export const BookCover = ({ coverUrl, title, className, placeholderClassName }: 
             width={96}
             height={144}
             onLoad={handleLoad}
+            onError={handleError}
           />
         </div>
       )
@@ -46,9 +52,11 @@ export const BookCover = ({ coverUrl, title, className, placeholderClassName }: 
           src={coverUrl}
           alt={title}
           className="h-full w-full object-cover"
-          loading='lazy'
-          decoding='async'
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
           onLoad={handleLoad}
+          onError={handleError}
         />
       </div>
     )
@@ -56,7 +64,7 @@ export const BookCover = ({ coverUrl, title, className, placeholderClassName }: 
   if (!placeholderClassName) return null
   return (
     <div className={`flex shrink-0 items-center justify-center ${placeholderClassName}`}>
-      📖
+      <span aria-hidden="true">📖</span>
     </div>
   )
 }

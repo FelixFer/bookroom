@@ -27,7 +27,7 @@ export const BookMarkTrigger = ({ classname }: Props) => {
   return (
     <>
       <button
-        className={`bookmark${animating ? ' bookmark--clicked' : ''} ${classname}`}
+        className={`bookmark${animating ? ' bookmark--clicked' : ''}${classname ? ` ${classname}` : ''}`}
         onClick={handleClick}
         onAnimationEnd={() => setAnimating(false)}
         aria-label="Open bookmarks"

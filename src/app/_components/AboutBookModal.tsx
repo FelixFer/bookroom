@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 
 const ROOM_RULES = [
@@ -64,6 +64,9 @@ export default function AboutBookModal() {
   const [openCount, setOpenCount] = useState(0)
   const [quote, setQuote] = useState(QUOTES[0])
   const [mobilePage, setMobilePage] = useState(0)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const desktopCloseRef = useRef<HTMLButtonElement>(null)
+  const mobileCloseRef = useRef<HTMLButtonElement>(null)
 
   function open() {
     setIsOpen(true)
@@ -76,9 +79,25 @@ export default function AboutBookModal() {
     setIsOpen(false)
   }
 
+  useEffect(() => {
+    if (!isOpen) return
+    const triggerEl = triggerRef.current
+    const isSmall = window.matchMedia('(max-width: 639px)').matches
+    ;(isSmall ? mobileCloseRef.current : desktopCloseRef.current)?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      triggerEl?.focus()
+    }
+  }, [isOpen])
+
   return (
     <>
       <button
+        ref={triggerRef}
         className="about-book-trigger"
         onClick={open}
         aria-label="About Bookroom"
@@ -89,11 +108,16 @@ export default function AboutBookModal() {
 
       {isOpen && (
         <>
-          <div className="about-book-backdrop" onClick={close} />
+          <div className="about-book-backdrop" onClick={close} aria-hidden="true" />
 
           {/* Desktop book */}
-          <div className="about-book-wrapper hidden sm:flex">
-            <button className="about-book-close" onClick={close} aria-label="Close">×</button>
+          <div
+            className="about-book-wrapper hidden sm:flex"
+            role="dialog"
+            aria-modal="true"
+            aria-label="About Bookroom"
+          >
+            <button ref={desktopCloseRef} className="about-book-close" onClick={close} aria-label="Close">×</button>
             <div className="book" key={openCount}>
               <input type="radio" name={`book-${openCount}`} id={`p1-${openCount}`} defaultChecked />
 
@@ -176,12 +200,17 @@ export default function AboutBookModal() {
           </div>
 
           {/* Mobile single-page card */}
-          <div className="about-mobile-card flex flex-col sm:hidden">
+          <div
+            className="about-mobile-card flex flex-col sm:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="About Bookroom"
+          >
             <div className="mobile-card-header">
               <span className="mobile-page-indicator">
                 {mobilePage + 1} / {MOBILE_PAGES.length}
               </span>
-              <button className="mobile-close-btn" onClick={close} aria-label="Close">×</button>
+              <button ref={mobileCloseRef} className="mobile-close-btn" onClick={close} aria-label="Close">×</button>
             </div>
 
             <div className="mobile-card-body">

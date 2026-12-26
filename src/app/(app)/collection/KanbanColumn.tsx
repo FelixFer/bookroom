@@ -2,6 +2,7 @@
 
 import { useDroppable } from '@dnd-kit/core'
 import { KanbanCard } from './KanbanCard'
+import { useTheme } from '@/app/_components/ThemeContext'
 import type { UserBookItem } from '@/types/book'
 import { STATUS_LABELS, STATUS_COLORS } from '@/types/book'
 import type { ReadingStatus } from '@/generated/prisma/enums'
@@ -18,7 +19,10 @@ type Props = {
 
 export const KanbanColumn = ({ status, books, onEdit, onDelete, selectionMode, selectedIds, onToggleSelect }: Props) => {
   const { isOver, setNodeRef } = useDroppable({ id: status })
+  const { isDark } = useTheme()
   const colors = STATUS_COLORS[status]
+  const accentColor = isDark ? colors.accentDark : colors.accent
+  const labelColor = isDark ? colors.labelDark : colors.label
 
   return (
     <div className="flex h-full min-h-0 w-64 shrink-0 flex-col">
@@ -36,12 +40,12 @@ export const KanbanColumn = ({ status, books, onEdit, onDelete, selectionMode, s
           style={{
             backgroundColor: 'var(--kanban-header-bg)',
             borderColor: 'var(--kanban-border)',
-            borderLeft: `3px solid ${colors.accent}`,
+            borderLeft: `3px solid ${accentColor}`,
           }}
         >
           <span
             className="text-xs font-semibold uppercase tracking-wide"
-            style={{ color: colors.label }}
+            style={{ color: labelColor }}
           >
             {STATUS_LABELS[status]}
           </span>

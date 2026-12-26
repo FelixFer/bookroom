@@ -88,12 +88,12 @@ function LandingScreenInner() {
       <div className="page-center">
         {/* Background — light mode */}
         <div
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat dark:hidden"
+          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pixel-art dark:hidden"
           style={{ backgroundImage: "url('/auth-day.png')" }}
         />
         {/* Background — dark mode */}
         <div
-          className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-center bg-no-repeat dark:block"
+          className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-center bg-no-repeat pixel-art dark:block"
           style={{ backgroundImage: "url('/auth-night.png')" }}
         />
         {/* Tint overlay */}

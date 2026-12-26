@@ -15,7 +15,7 @@ export function LoaderDots() {
 export function LoaderOverlay() {
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div className="loader-overlay" aria-hidden="true">
+    <div className="loader-overlay">
       <div className="loader-overlay__box">
         <LoaderDots />
       </div>

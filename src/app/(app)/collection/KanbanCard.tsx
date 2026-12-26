@@ -109,8 +109,8 @@ export const KanbanCard = ({ book, onEdit, onDelete, selectionMode, selected, on
             {book.author}
           </p>
         )}
-        {(book.rating || book.favorite) && (
-          <div className='mt-1 flex items-center gap-1.5'>
+        {(book.rating || book.favorite || book.currentPage != null) && (
+          <div className='mt-1 flex flex-wrap items-center gap-1.5'>
             {book.rating && (
               <span className='text-xs text-amber-500' aria-label={`Rated ${book.rating} out of 5`}>
                 <span aria-hidden='true'>
@@ -122,6 +122,11 @@ export const KanbanCard = ({ book, onEdit, onDelete, selectionMode, selected, on
             {book.favorite && (
               <span className='text-xs' style={{ color: 'var(--color-danger)' }} aria-label='Favorite' title='Favorite'>
                 ♥
+              </span>
+            )}
+            {book.currentPage != null && (book.status === 'READING' || book.status === 'RE_READING' || book.status === 'ON_HOLD') && (
+              <span className='text-[11px]' style={{ color: 'var(--kanban-muted)' }}>
+                p.{book.currentPage}{book.pageCount ? `/${book.pageCount}` : ''}
               </span>
             )}
           </div>
