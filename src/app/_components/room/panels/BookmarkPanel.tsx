@@ -22,6 +22,7 @@ type Props = {
 
 export const BookmarkPanel = ({ isOpen }: Props) => {
   const [erasing, setErasing] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [focusIndex, setFocusIndex] = useState<BookmarkKey | null>(null)
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
   const [bookmarks, setBookmarks] = useState<Record<BookmarkKey, string>>({
@@ -33,6 +34,7 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
   })
 
   const clearBookmarks = () => {
+    setSaved(false)
     setBookmarks((prev) =>
       Object.fromEntries(
         Object.keys(prev).map((key) => [key, ''])
@@ -41,6 +43,7 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
   }
 
   const handleBookmarkChange = (key: BookmarkKey, value: string) => {
+    setSaved(false)
     setBookmarks((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -50,8 +53,15 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
       label: bookmarks[key],
     }))
     await putJson('/api/room/bookmarks', data)
+    setSaved(true)
     window.dispatchEvent(new CustomEvent('bookmarks-updated'))
   })
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
   useEffect(() => {
     if (!isOpen) return
@@ -110,6 +120,11 @@ export const BookmarkPanel = ({ isOpen }: Props) => {
           </div>
         ))}
         <FormError error={error} />
+        {saved && (
+          <p role="status" className="pr-4 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            ✓ Bookmarks saved!
+          </p>
+        )}
         <div className="flex items-center gap-2">
           <Button
             type="submit"
