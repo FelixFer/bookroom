@@ -1,52 +1,50 @@
 import { prisma } from '@/lib/prisma'
 import { requireAuth, ok, err } from '@/lib/server-utils'
 
-function computeStreaks(doneBooks: { updatedAt: Date }[]) {
-  const days = [...new Set(doneBooks.map((b) => b.updatedAt.toISOString().slice(0, 10)))].sort()
-  if (days.length === 0) return { currentStreak: 0, longestStreak: 0, recentDates: [] as string[] }
-
-  const today = new Date().toISOString().slice(0, 10)
-  let currentStreak = 0
-  if (Math.round((new Date(today).getTime() - new Date(days[days.length - 1]).getTime()) / 86400000) <= 1) {
-    currentStreak = 1
-    for (let i = days.length - 2; i >= 0; i--) {
-      if (Math.round((new Date(days[i + 1]).getTime() - new Date(days[i]).getTime()) / 86400000) === 1) currentStreak++
-      else break
-    }
-  }
-
-  let longestStreak = 0, run = 0
-  for (let i = 0; i < days.length; i++) {
-    if (i === 0 || Math.round((new Date(days[i]).getTime() - new Date(days[i - 1]).getTime()) / 86400000) === 1) run++
-    else run = 1
-    longestStreak = Math.max(longestStreak, run)
-  }
-
-  return { currentStreak, longestStreak, recentDates: days.slice(-7).reverse() }
-}
-
 export const GET = async () => {
   const userId = await requireAuth()
   if (!userId) return err('Unauthorized', 401)
 
-  const yearStart = new Date(new Date().getFullYear(), 0, 1)
+  const year = new Date().getUTCFullYear()
+  const yearStart = new Date(Date.UTC(year, 0, 1))
+  const yearPrefix = `${year}-`
 
-  const [totalBooks, completedCount, completedThisYear, currentlyReading, favoriteCount, droppedCount, doneBooks] =
-    await Promise.all([
-      prisma.userBook.count({ where: { userId } }),
-      prisma.userBook.count({ where: { userId, status: 'COMPLETED' } }),
-      prisma.userBook.count({ where: { userId, status: 'COMPLETED', updatedAt: { gte: yearStart } } }),
-      prisma.userBook.count({ where: { userId, status: 'READING' } }),
-      prisma.userBook.count({ where: { userId, favorite: true } }),
-      prisma.userBook.count({ where: { userId, status: 'DROPPED' } }),
-      prisma.userBook.findMany({ where: { userId, status: 'COMPLETED' }, select: { updatedAt: true }, orderBy: { updatedAt: 'desc' } }),
-    ])
+  const [statusGroups, doneThisYear, favoriteCount, sessionSummary] = await Promise.all([
+    prisma.userBook.groupBy({
+      by: ['status'],
+      where: { userId },
+      _count: { _all: true },
+    }),
+    prisma.userBook.count({
+      where: {
+        userId,
+        status: 'COMPLETED',
+        finishedAt: { gte: yearStart },
+      },
+    }),
+    prisma.userBook.count({ where: { userId, favorite: true } }),
+    prisma.readingSession.aggregate({
+      where: { userId, sessionDate: { startsWith: yearPrefix } },
+      _sum: { durationSeconds: true },
+      _count: { _all: true },
+    }),
+  ])
 
-  const { currentStreak, longestStreak, recentDates } = computeStreaks(doneBooks)
+  const counts = Object.fromEntries(statusGroups.map((g) => [g.status, g._count._all]))
+  const totalBooks = statusGroups.reduce((acc, g) => acc + g._count._all, 0)
+  const doneCount = counts.COMPLETED ?? 0
+  const currentlyReading = (counts.READING ?? 0) + (counts.RE_READING ?? 0)
+  const dnfCount = counts.DROPPED ?? 0
+  const readingMinutesThisYear = Math.round((sessionSummary._sum.durationSeconds ?? 0) / 60)
 
   return ok({
-    totalBooks, doneCount: completedCount, doneThisYear: completedThisYear,
-    currentlyReading, favoriteCount, dnfCount: droppedCount,
-    currentStreak, longestStreak, totalDone: completedCount, recentDates,
+    totalBooks,
+    doneCount,
+    doneThisYear,
+    currentlyReading,
+    favoriteCount,
+    dnfCount,
+    sessionsThisYear: sessionSummary._count._all,
+    readingMinutesThisYear,
   })
 }

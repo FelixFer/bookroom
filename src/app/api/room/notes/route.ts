@@ -6,18 +6,24 @@ export const GET = async () => {
   if (!userId) return err('Unauthorized', 401)
 
   const userBooks = await prisma.userBook.findMany({
-    where: { userId, notes: { not: null } },
+    where: { userId, notes: { not: null, notIn: [''] } },
     select: {
-      updatedAt: true, notes: true,
+      id: true,
+      updatedAt: true,
+      notes: true,
       book: { select: { id: true, title: true, author: true } },
     },
     orderBy: { updatedAt: 'desc' },
-    take: 5,
+    take: 20,
   })
 
   const books = userBooks.map((ub) => ({
-    id: ub.book.id, title: ub.book.title, author: ub.book.author,
-    notes: ub.notes!, updatedAt: ub.updatedAt.toISOString(),
+    id: ub.id,
+    bookId: ub.book.id,
+    title: ub.book.title,
+    author: ub.book.author,
+    notes: ub.notes!,
+    updatedAt: ub.updatedAt.toISOString(),
   }))
 
   return ok({ books })
